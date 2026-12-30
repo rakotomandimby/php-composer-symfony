@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 
 if ! command -v php >/dev/null 2>&1
 then
@@ -6,31 +7,30 @@ then
     exit 1
 fi
 
-EXPECTED_CHECKSUM="$(php -r 'copy("https://composer.github.io/installer.sig", "php://stdout");')"
-php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
-ACTUAL_CHECKSUM="$(php -r "echo hash_file('sha384', 'composer-setup.php');")"
+cd "$(dirname "$0")"
+mkdir -p bin
+installer=$(mktemp)
+trap 'rm -f "$installer"' EXIT
+
+EXPECTED_CHECKSUM=$(curl -fsSL https://composer.github.io/installer.sig)
+curl -fsSL https://getcomposer.org/installer -o "$installer"
+ACTUAL_CHECKSUM=$(php -r 'echo hash_file("sha384", $argv[1]);' "$installer")
 
 if [ "$EXPECTED_CHECKSUM" != "$ACTUAL_CHECKSUM" ]
 then
     >&2 echo 'ERROR: Invalid installer checksum'
-    rm composer-setup.php
     exit 1
 fi
 
-php composer-setup.php 
-rm composer-setup.php
+php "$installer" --install-dir=bin --filename=composer
 
-curl -sS https://get.symfony.com/cli/installer | bash
+curl -fsSL https://get.symfony.com/cli/installer -o "$installer"
+bash "$installer" --install-dir="$PWD/bin"
+test -x bin/composer
+test -x bin/symfony
 
-if [ -d "bin" ]; then
-  rm -rfv bin/composer
-  rm -rfv bin/symfony
-  mv -v composer.phar bin/composer
-  mv -v $HOME/.symfony5/bin/symfony bin/symfony
-else
-  mkdir bin
-  mv -v composer.phar bin/composer
-  mv -v $HOME/.symfony5/bin/symfony bin/symfony
-fi
+legacy="${HOME:?}/.symfony5"
+rm -f "$legacy/bin/symfony"
+rmdir "$legacy/bin" "$legacy" 2>/dev/null || true
 
 

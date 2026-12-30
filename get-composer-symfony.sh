@@ -1,5 +1,11 @@
 #!/bin/sh
 
+if ! command -v php >/dev/null 2>&1
+then
+    >&2 echo "ERROR: php is not installed. Install it with 'dnf install php-cli' or 'apt install php-cli'."
+    exit 1
+fi
+
 EXPECTED_CHECKSUM="$(php -r 'copy("https://composer.github.io/installer.sig", "php://stdout");')"
 php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
 ACTUAL_CHECKSUM="$(php -r "echo hash_file('sha384', 'composer-setup.php');")"
